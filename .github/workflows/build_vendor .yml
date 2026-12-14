@@ -23,7 +23,8 @@ jobs:
       - name: Install Android Build Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 git-lfs p7zip-full brotli
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 python3-pip git-lfs
+          pip3 install --upgrade gdown
 
       - name: Configure Git & Repo Tool
         run: |
@@ -47,40 +48,31 @@ jobs:
           git clone https://github.com/Swastik369/lineage_device_motorola_coful device/motorola/coful
           ls -la device/motorola/coful
 
-      - name: Download Stock Firmware & Extract Vendor Blobs
+      - name: Download Google Drive Vendor & Extract Blobs
         run: |
-          mkdir -p ~/stock_dump/mounted
+          mkdir -p ~/stock_dump/mounted ~/stock_dump/dump_root/vendor
           cd ~/stock_dump
-          # Fetch latest coful Android 12 firmware zip from lolinet mirror
-          ZIP_URL=$(curl -sL "https://mirrors.lolinet.com/firmware/moto/coful/official/RETIN/" | grep -oE 'href="[^"]*COFUL[^"]*\.zip"' | head -n 1 | cut -d'"' -f2)
-          if [ -z "$ZIP_URL" ]; then
-            ZIP_URL=$(curl -sL "https://mirrors.lolinet.com/firmware/moto/coful/official/RETEU/" | grep -oE 'href="[^"]*COFUL[^"]*\.zip"' | head -n 1 | cut -d'"' -f2)
-            BASE_URL="https://mirrors.lolinet.com/firmware/moto/coful/official/RETEU/"
+
+          # Download stock vendor.img from Google Drive using gdown
+          ~/.local/bin/gdown --fuzzy "https://drive.google.com/file/d/1yRKXNV-4BqzZowsbXm0ibwwQQC_N86-E/view?usp=drivesdk" -O vendor_raw.img
+          ls -lh vendor_raw.img
+
+          # Convert sparse image to raw if needed, then mount
+          if file vendor_raw.img | grep -q "Android sparse image"; then
+            cd ~/android/lineage
+            make -j$(nproc --all) simg2img
+            ./out/host/linux-x86/bin/simg2img ~/stock_dump/vendor_raw.img ~/stock_dump/vendor_mounted.img
           else
-            BASE_URL="https://mirrors.lolinet.com/firmware/moto/coful/official/RETIN/"
+            mv ~/stock_dump/vendor_raw.img ~/stock_dump/vendor_mounted.img
           fi
-          echo "Downloading: ${BASE_URL}${ZIP_URL}"
-          curl -L "${BASE_URL}${ZIP_URL}" -o stock.zip
-          7z x stock.zip -ostock_extracted
-          
-          # Combine sparse super chunks and unpack vendor.img
-          cd ~/android/lineage
-          make -j$(nproc --all) simg2img lpunpack
-          ./out/host/linux-x86/bin/simg2img ~/stock_dump/stock_extracted/super.img_sparsechunk.* ~/stock_dump/super.raw.img
-          ./out/host/linux-x86/bin/lpunpack ~/stock_dump/super.raw.img ~/stock_dump/
-          
-          # Mount vendor_a (or vendor) and run extract-files.sh
-          VENDOR_IMG=$(ls ~/stock_dump/vendor*.img | head -n 1)
-          sudo mount -o loop,ro "$VENDOR_IMG" ~/stock_dump/mounted
-          mkdir -p ~/stock_dump/dump_root/vendor
+
+          sudo mount -o loop,ro ~/stock_dump/vendor_mounted.img ~/stock_dump/mounted
           sudo cp -r ~/stock_dump/mounted/* ~/stock_dump/dump_root/vendor/
           sudo umount ~/stock_dump/mounted
-          
+
           cd ~/android/lineage/device/motorola/coful
           chmod +x extract-files.sh setup-makefiles.sh
           ./extract-files.sh ~/stock_dump/dump_root
-          
-          # Clean up stock dump to free space for compilation
           rm -rf ~/stock_dump
 
       - name: Build Vendor Image
