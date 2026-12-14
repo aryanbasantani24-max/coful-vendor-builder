@@ -53,8 +53,8 @@ jobs:
           mkdir -p ~/stock_dump/mounted ~/stock_dump/dump_root/vendor
           cd ~/stock_dump
 
-          # Download stock vendor.img from Google Drive using gdown
-          ~/.local/bin/gdown --fuzzy "https://drive.google.com/file/d/1yRKXNV-4BqzZowsbXm0ibwwQQC_N86-E/view?usp=drivesdk" -O vendor_raw.img
+          # Download stock vendor.img directly by Drive file ID (gdown v6+ syntax)
+          ~/.local/bin/gdown 1yRKXNV-4BqzZowsbXm0ibwwQQC_N86-E -O vendor_raw.img
           ls -lh vendor_raw.img
 
           # Convert sparse image to raw if needed, then mount
