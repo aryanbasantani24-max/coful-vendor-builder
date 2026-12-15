@@ -73,7 +73,7 @@ jobs:
           cd ~/android/lineage/device/motorola/coful
           chmod +x extract-files.sh setup-makefiles.sh
           ./extract-files.sh ~/stock_dump/dump_root
-          rm -rf ~/stock_dump
+          sudo rm -rf ~/stock_dump
 
       - name: Build Vendor Image
         run: |
@@ -87,4 +87,3 @@ jobs:
         with:
           name: coful-vendor-${{ github.event.inputs.lineage_branch }}
           path: ~/android/lineage/out/target/product/coful/vendor.img
-          
